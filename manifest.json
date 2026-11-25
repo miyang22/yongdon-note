@@ -1,0 +1,68 @@
+{
+  "name": "용돈기입장",
+  "short_name": "용돈기입장",
+  "description": "하루하루 쓴 돈과 들어온 돈을 빠르게 적는 용돈기입장. 월 예산, 분류별 지출, 백업까지 한 앱에서.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf5ee",
+  "theme_color": "#dd7040",
+  "categories": ["finance", "lifestyle", "productivity"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "빠른 입력",
+      "short_name": "빠른 입력",
+      "description": "오늘 쓴 돈을 바로 적기",
+      "url": "./?tab=input",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "이번 달 요약",
+      "short_name": "이번 달 요약",
+      "description": "이번 달 수입·지출과 예산 확인",
+      "url": "./?tab=summary",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
