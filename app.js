@@ -1657,10 +1657,26 @@ function bindEvents() {
 /* ------------------------------ 서비스 워커 ------------------------------ */
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
+
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+
+  /* 새 버전 서비스 워커가 제어권을 가져오면 한 번만 새로고침해 새 CSS·아이콘을 즉시 반영 */
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function (err) {
-      console.warn('서비스 워커 등록 실패:', err && err.message);
-    });
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then(function (reg) {
+        return reg.update();
+      })
+      .catch(function (err) {
+        console.warn('서비스 워커 등록 실패:', err && err.message);
+      });
   });
 }
 
