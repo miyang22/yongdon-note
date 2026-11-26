@@ -11,6 +11,8 @@ const METHODS = ['카드', '현금', '계좌이체'];
 const DEFAULT_EXPENSE = ['식비', '커피', '담배', '교통·주유', '생필품', '병원·약국', '여가·모임', '기타'];
 const DEFAULT_INCOME = ['월급·수입', '부수입', '용돈', '기타수입'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const DONUT_COLORS = ['#dd7040', '#e6a13c', '#7fa86a', '#529a95', '#6d86c3', '#b06a9e'];
+const DONUT_REST_COLOR = '#bdaa99';
 
 /* ------------------------------ DOM 헬퍼 ------------------------------ */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -70,6 +72,29 @@ function digits(str) {
 function uid(prefix = 'id') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
+/* 그래프 축처럼 좁은 곳에 쓰는 짧은 금액 표기: 24.7만, 320만, 1.2억 */
+function compactNumber(n) {
+  const value = Math.abs(Math.round(Number(n) || 0));
+  if (value >= 100000000) {
+    const eok = value / 100000000;
+    return `${eok >= 10 ? Math.round(eok) : eok.toFixed(1).replace(/\.0$/, '')}억`;
+  }
+  if (value >= 10000) {
+    const man = value / 10000;
+    return `${man >= 100 ? Math.round(man) : man.toFixed(1).replace(/\.0$/, '')}만`;
+  }
+  return formatNumber(value);
+}
+/* 축 최댓값을 1·2·2.5·5·10 배수의 눈금으로 올림 */
+function niceMax(value) {
+  if (!value || value <= 0) return 10000;
+  const target = value * 1.08;
+  const mag = Math.pow(10, Math.floor(Math.log10(target)));
+  const norm = target / mag;
+  const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10];
+  const step = steps.find((s) => norm <= s) || 10;
+  return step * mag;
+}
 
 /* ------------------------------ 상태 ------------------------------ */
 const ui = {
@@ -83,6 +108,8 @@ const ui = {
   listQuery: '',
   catType: 'expense',
   editingCatId: null,
+  trendMode: 'day',
+  trendSel: null,
 };
 
 let db = null;
@@ -438,6 +465,8 @@ function renderSummary() {
   }
 
   renderToday(list);
+  renderTrend(list);
+  renderDonut(list, expense);
   renderRecent(list);
   renderCategoryBars(list, expense);
 }
@@ -470,6 +499,204 @@ function renderToday(list) {
     noteEl.textContent = expenseDays.size ? `지출한 날 ${expenseDays.size}일 기준` : '지출 기록이 없어요';
     amountEl.className = 'num';
   }
+}
+
+/* ------------------------------ 그래프 ------------------------------ */
+function trendGroups(list) {
+  if (ui.trendMode === 'month') {
+    const months = [];
+    for (let i = 5; i >= 0; i -= 1) months.push(addMonths(ui.month, -i));
+    return months.map(function (ym) {
+      const rows = entriesOfMonth(ym);
+      return {
+        key: ym,
+        label: `${Number(ym.slice(5, 7))}월`,
+        title: `${ym.slice(0, 4)}년 ${Number(ym.slice(5, 7))}월`,
+        exp: sumAmount(rows.filter((e) => e.type === 'expense')),
+        inc: sumAmount(rows.filter((e) => e.type === 'income')),
+      };
+    });
+  }
+  const total = daysInMonth(ui.month);
+  const out = [];
+  for (let d = 1; d <= total; d += 1) {
+    const iso = `${ui.month}-${pad2(d)}`;
+    const rows = list.filter((e) => e.date === iso);
+    out.push({
+      key: iso,
+      label: String(d),
+      title: dayLabel(iso),
+      exp: sumAmount(rows.filter((e) => e.type === 'expense')),
+      inc: sumAmount(rows.filter((e) => e.type === 'income')),
+    });
+  }
+  return out;
+}
+
+function renderTrend(list) {
+  const wrap = $('#trendChart');
+  const readout = $('#trendReadout');
+  if (!wrap || !readout) return;
+
+  $$('#trendTabs [data-trend]').forEach(function (btn) {
+    btn.classList.toggle('active', btn.dataset.trend === ui.trendMode);
+  });
+
+  const groups = trendGroups(list);
+  const sel = ui.trendSel && groups.some((g) => g.key === ui.trendSel) ? ui.trendSel : null;
+  ui.trendSel = sel;
+
+  const modeText = ui.trendMode === 'month' ? '최근 6개월 월별' : `${Number(ui.month.slice(5, 7))}월 일별`;
+  const maxExp = groups.reduce((m, g) => Math.max(m, g.exp), 0);
+  const maxInc = groups.reduce((m, g) => Math.max(m, g.inc), 0);
+  const totalExp = groups.reduce((a, g) => a + g.exp, 0);
+  const totalInc = groups.reduce((a, g) => a + g.inc, 0);
+
+  if (!maxExp && !maxInc) {
+    wrap.innerHTML = '<p class="chart-empty">이 기간에는 아직 기록이 없어요.<br>기록을 넣으면 이 자리에 그래프가 그려져요.</p>';
+    readout.textContent = '';
+    return;
+  }
+
+  const W = 360;
+  const PL = 24;
+  const PR = 8;
+  const PT = 18;
+  const PB = 22;
+  const plotW = W - PL - PR;
+  const groupW = plotW / groups.length;
+  const barW = Math.min(11, Math.max(2, groupW * 0.44));
+
+  /* 지출·수입은 규모 차이가 커서(월급 vs 하루 지출) 눈금을 따로 둔다 */
+  const panels = [];
+  if (maxExp) panels.push({ key: 'exp', title: '지출', cls: 'bar-exp', max: maxExp, h: maxInc ? 80 : 116 });
+  if (maxInc) panels.push({ key: 'inc', title: '수입', cls: 'bar-inc', max: maxInc, h: maxExp ? 58 : 116 });
+
+  let cursor = PT;
+  panels.forEach(function (panel) {
+    panel.top = cursor;
+    panel.base = cursor + panel.h;
+    cursor = panel.base + 26;
+  });
+  const lastBase = panels[panels.length - 1].base;
+  const xLabelY = lastBase + 15;
+  const H = xLabelY + 8;
+
+  const parts = [];
+  parts.push(`<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escAttr(`${modeText} 지출·수입 막대 그래프. 지출 합계 ${won(totalExp)}, 수입 합계 ${won(totalInc)}`)}">`);
+
+  if (sel) {
+    const idx = groups.findIndex((g) => g.key === sel);
+    parts.push(`<rect class="trend-hl" x="${(PL + groupW * idx).toFixed(1)}" y="${PT - 4}" width="${groupW.toFixed(1)}" height="${(lastBase - PT + 6).toFixed(1)}" rx="5" />`);
+  }
+
+  panels.forEach(function (panel) {
+    const yMax = niceMax(panel.max);
+    const yOf = (v) => panel.base - (v / yMax) * panel.h;
+
+    parts.push(`<text class="panel-label ${panel.key}" x="0" y="${(panel.top - 7).toFixed(1)}">${panel.title}</text>`);
+    parts.push(`<text class="panel-max" x="${W - PR}" y="${(panel.top - 7).toFixed(1)}" text-anchor="end">최대 ${won(panel.max)}</text>`);
+    parts.push(`<line class="grid-line" x1="${PL}" x2="${W - PR}" y1="${yOf(yMax / 2).toFixed(1)}" y2="${yOf(yMax / 2).toFixed(1)}" stroke-dasharray="3 4" />`);
+    parts.push(`<line class="base-line" x1="${PL}" x2="${W - PR}" y1="${panel.base.toFixed(1)}" y2="${panel.base.toFixed(1)}" />`);
+    parts.push(`<text class="axis-text" x="${PL - 6}" y="${(panel.base + 3).toFixed(1)}" text-anchor="end">0</text>`);
+
+    groups.forEach(function (g, i) {
+      const value = g[panel.key];
+      if (!value) return;
+      const h = Math.max(1.8, (value / yMax) * panel.h);
+      const xc = PL + groupW * (i + 0.5);
+      parts.push(`<rect class="${panel.cls}" x="${(xc - barW / 2).toFixed(1)}" y="${(panel.base - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(1.8, barW / 2).toFixed(1)}" />`);
+    });
+  });
+
+  let lastLabel = -99;
+  groups.forEach(function (g, i) {
+    const isLast = i === groups.length - 1;
+    if (ui.trendMode !== 'month' && !(i === 0 || (i + 1) % 5 === 0 || isLast)) return;
+    if (ui.trendMode !== 'month' && i !== 0 && i - lastLabel < 2) return;
+    const xc = PL + groupW * (i + 0.5);
+    parts.push(`<text class="axis-text" x="${xc.toFixed(1)}" y="${xLabelY}" text-anchor="middle">${esc(g.label)}</text>`);
+    lastLabel = i;
+  });
+
+  groups.forEach(function (g, i) {
+    const x = PL + groupW * i;
+    parts.push(`<rect class="trend-hit" data-key="${escAttr(g.key)}" x="${x.toFixed(1)}" y="${PT - 4}" width="${groupW.toFixed(1)}" height="${(lastBase - PT + 6).toFixed(1)}" tabindex="0" role="button" aria-label="${escAttr(`${g.title} 지출 ${won(g.exp)} 수입 ${won(g.inc)}`)}"><title>${esc(g.title)} · 지출 ${won(g.exp)} · 수입 ${won(g.inc)}</title></rect>`);
+  });
+
+  parts.push('</svg>');
+  wrap.innerHTML = parts.join('');
+
+  if (sel) {
+    const g = groups.find((item) => item.key === sel);
+    const bits = [];
+    if (g.exp) bits.push(`지출 <strong>${won(g.exp)}</strong>`);
+    if (g.inc) bits.push(`수입 <strong>${won(g.inc)}</strong>`);
+    readout.innerHTML = `<strong>${esc(g.title)}</strong> · ${bits.length ? bits.join(' · ') : '기록 없음'}`;
+  } else {
+    readout.textContent = ui.trendMode === 'month'
+      ? '막대를 누르면 그 달의 금액을 볼 수 있어요.'
+      : '막대를 누르면 그날 금액을 볼 수 있어요.';
+  }
+}
+
+function renderDonut(list, expense) {
+  const wrap = $('#donutChart');
+  const totalEl = $('#donutTotal');
+  if (!wrap || !totalEl) return;
+
+  const totals = new Map();
+  list.forEach(function (e) {
+    if (e.type !== 'expense') return;
+    totals.set(e.categoryId, (totals.get(e.categoryId) || 0) + e.amount);
+  });
+  const rows = Array.from(totals.entries())
+    .map(([id, amount]) => ({ id, amount, name: categoryName(id) }))
+    .sort((a, b) => b.amount - a.amount);
+
+  if (!rows.length || !expense) {
+    totalEl.textContent = '';
+    wrap.innerHTML = '<p class="chart-empty">이 달에는 지출 기록이 없어요.<br>지출을 적으면 분류별 비중이 한눈에 보여요.</p>';
+    return;
+  }
+
+  totalEl.textContent = `총 ${won(expense)}`;
+
+  const top = rows.slice(0, 5);
+  const rest = rows.slice(5);
+  const slices = top.map((row, i) => ({ name: row.name, amount: row.amount, color: DONUT_COLORS[i] }));
+  if (rest.length) {
+    slices.push({
+      name: `외 ${rest.length}개`,
+      amount: rest.reduce((acc, row) => acc + row.amount, 0),
+      color: DONUT_REST_COLOR,
+    });
+  }
+
+  const C = 2 * Math.PI * 46;
+  const gapLen = slices.length > 1 ? Math.min(4, C * 0.009) : 0;
+  let acc = 0;
+  const arcs = slices.map(function (slice) {
+    const len = (slice.amount / expense) * C;
+    const draw = Math.max(0.6, len - gapLen);
+    const dash = `${draw.toFixed(2)} ${(C - draw).toFixed(2)}`;
+    const offset = (-acc).toFixed(2);
+    acc += len;
+    const pct = Math.round((slice.amount / expense) * 100);
+    return `<circle cx="60" cy="60" r="46" fill="none" stroke="${slice.color}" stroke-width="15" stroke-dasharray="${dash}" stroke-dashoffset="${offset}"><title>${esc(slice.name)} ${won(slice.amount)} (${pct}%)</title></circle>`;
+  }).join('');
+
+  const legend = slices.map(function (slice) {
+    const pct = Math.round((slice.amount / expense) * 100);
+    return `<li><i class="dl-dot" style="background:${slice.color}"></i><span class="dl-name">${esc(slice.name)}</span><span class="dl-amt num">${won(slice.amount)}</span><span class="dl-pct num">${pct}%</span></li>`;
+  }).join('');
+
+  wrap.innerHTML = `<svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="${escAttr(`${monthLabel(ui.month)} 분류별 지출 비중 그래프, 총 ${won(expense)}`)}">
+      <g transform="rotate(-90 60 60)">${arcs}</g>
+      <text class="donut-total" x="60" y="57" text-anchor="middle">${esc(compactNumber(expense))}</text>
+      <text class="donut-cap" x="60" y="74" text-anchor="middle">지출</text>
+    </svg>
+    <ul class="donut-legend">${legend}</ul>`;
 }
 
 function renderRecent(list) {
@@ -1194,6 +1421,7 @@ function bindEvents() {
   $$('.js-prev').forEach(function (btn) {
     btn.addEventListener('click', function () {
       ui.month = addMonths(ui.month, -1);
+      ui.trendSel = null;
       renderMonthLabels();
       renderSummary();
       renderList();
@@ -1203,10 +1431,42 @@ function bindEvents() {
     btn.addEventListener('click', function () {
       if (ui.month >= currentMonth()) return;
       ui.month = addMonths(ui.month, 1);
+      ui.trendSel = null;
       renderMonthLabels();
       renderSummary();
       renderList();
     });
+  });
+
+  /* 그래프: 일별/월별 전환, 막대 선택 */
+  $('#trendTabs').addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-trend]');
+    if (!btn || btn.dataset.trend === ui.trendMode) return;
+    ui.trendMode = btn.dataset.trend;
+    ui.trendSel = null;
+    renderTrend(entriesOfMonth(ui.month));
+  });
+  function pickTrendBar(target) {
+    const hit = target.closest('[data-key]');
+    if (!hit) return;
+    const key = hit.dataset.key;
+    ui.trendSel = key === ui.trendSel ? null : key;
+    renderTrend(entriesOfMonth(ui.month));
+    if (ui.trendSel) {
+      const again = $('#trendChart [data-key="' + ui.trendSel.replace(/"/g, '') + '"]');
+      if (again && typeof again.focus === 'function') {
+        try { again.focus({ preventScroll: true }); } catch (err) { /* 무시 */ }
+      }
+    }
+  }
+  $('#trendChart').addEventListener('click', function (event) {
+    pickTrendBar(event.target);
+  });
+  $('#trendChart').addEventListener('keydown', function (event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!event.target.closest('[data-key]')) return;
+    event.preventDefault();
+    pickTrendBar(event.target);
   });
 
   /* 입력: 지출/수입 */

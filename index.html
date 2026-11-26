@@ -83,6 +83,26 @@
 
       <section class="card">
         <div class="card-head">
+          <h2>수입·지출 추이</h2>
+          <div class="chart-seg" id="trendTabs" role="group" aria-label="추이 기간">
+            <button class="chart-seg-btn active" type="button" data-trend="day">일별</button>
+            <button class="chart-seg-btn" type="button" data-trend="month">월별</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="trendChart"></div>
+        <p class="chart-readout" id="trendReadout"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>지출 비중</h2>
+          <span class="muted small num" id="donutTotal"></span>
+        </div>
+        <div class="donut-wrap" id="donutChart"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
           <h2>최근 내역</h2>
           <button class="text-btn" type="button" data-goto="list">전체 보기</button>
         </div>
@@ -218,7 +238,7 @@
         <p class="muted tiny">기록은 이 기기 브라우저에만 저장돼요. 기기를 바꾸기 전에 꼭 백업해 주세요.</p>
       </section>
 
-      <p class="app-foot">용돈기입장 · v1.0</p>
+      <p class="app-foot">용돈기입장 · v1.1</p>
     </section>
 
   </main>

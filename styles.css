@@ -334,6 +334,96 @@ input, select { font-family: inherit; }
 }
 .bars .empty-line { font-size: 13px; color: var(--muted); padding: 6px 0 2px; }
 
+/* ------------------------------ 그래프 ------------------------------ */
+.chart-seg {
+  display: flex;
+  gap: 2px;
+  background: var(--bg-soft);
+  border-radius: 10px;
+  padding: 3px;
+}
+.chart-seg-btn {
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.chart-seg-btn.active {
+  background: #fff;
+  color: var(--ink-soft);
+  box-shadow: 0 1px 4px rgba(94, 63, 36, .12);
+}
+
+.chart-legend { display: flex; gap: 12px; margin: -4px 0 6px; }
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.legend-dot.exp { background: var(--accent); }
+.legend-dot.inc { background: var(--income); }
+
+.chart-wrap .trend-svg { display: block; width: 100%; height: auto; }
+.trend-svg .axis-text { font-size: 8.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.trend-svg .panel-label { font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; }
+.trend-svg .panel-label.exp { fill: var(--accent-deep); }
+.trend-svg .panel-label.inc { fill: var(--income); }
+.trend-svg .panel-max { font-size: 9px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.trend-svg .grid-line { stroke: var(--line); stroke-width: 1; }
+.trend-svg .base-line { stroke: var(--line-strong); stroke-width: 1; }
+.trend-svg .bar-exp { fill: var(--accent); }
+.trend-svg .bar-inc { fill: var(--income); }
+.trend-svg .trend-hl { fill: rgba(221, 112, 64, .1); }
+.trend-svg .trend-hit { fill: transparent; cursor: pointer; }
+.trend-svg .trend-hit:focus { outline: none; }
+.trend-svg .trend-hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; }
+
+.chart-readout {
+  margin-top: 9px;
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.chart-readout strong { color: var(--ink-soft); font-weight: 700; }
+
+.chart-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.donut-wrap { display: flex; align-items: center; gap: 14px; }
+.donut-svg { flex: 0 0 auto; width: 124px; height: 124px; }
+.donut-svg .donut-total { font-size: 15px; font-weight: 800; fill: var(--ink); letter-spacing: -.02em; }
+.donut-svg .donut-cap { font-size: 8.5px; font-weight: 600; fill: var(--muted); }
+.donut-legend { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.donut-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.donut-legend .dl-dot { width: 8px; height: 8px; border-radius: 3px; flex: 0 0 auto; }
+.donut-legend .dl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.donut-legend .dl-amt { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+.donut-legend .dl-pct { font-size: 11px; font-weight: 600; color: var(--muted); min-width: 26px; text-align: right; }
+
 /* ------------------------------ 입력 ------------------------------ */
 .type-toggle {
   display: grid;
@@ -719,4 +809,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
   .main { padding-left: 12px; padding-right: 12px; }
   .amount-input { font-size: 29px; }
   .quick { font-size: 12px; }
+  .donut-svg { width: 106px; height: 106px; }
+  .donut-wrap { gap: 10px; }
+  .donut-legend li { font-size: 11.5px; }
 }
