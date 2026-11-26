@@ -7,7 +7,7 @@
 'use strict';
 
 const VERSION = 'v1';
-const BUILD = '2';
+const BUILD = '3';
 const CACHE_PREFIX = 'yongdon-note-';
 const CACHE_NAME = CACHE_PREFIX + VERSION + '-' + BUILD;
 

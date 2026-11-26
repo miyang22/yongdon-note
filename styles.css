@@ -358,19 +358,6 @@ input, select { font-family: inherit; }
   box-shadow: 0 1px 4px rgba(94, 63, 36, .12);
 }
 
-.chart-legend { display: flex; gap: 12px; margin: -4px 0 6px; }
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-.legend-dot.exp { background: var(--accent); }
-.legend-dot.inc { background: var(--income); }
-
 .chart-wrap .trend-svg { display: block; width: 100%; height: auto; }
 .trend-svg .axis-text { font-size: 8.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 .trend-svg .panel-label { font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; }
