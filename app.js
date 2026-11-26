@@ -11,8 +11,8 @@ const METHODS = ['카드', '현금', '계좌이체'];
 const DEFAULT_EXPENSE = ['식비', '커피', '담배', '교통·주유', '생필품', '병원·약국', '여가·모임', '기타'];
 const DEFAULT_INCOME = ['월급·수입', '부수입', '용돈', '기타수입'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const DONUT_COLORS = ['#dd7040', '#e6a13c', '#7fa86a', '#529a95', '#6d86c3', '#b06a9e'];
-const DONUT_REST_COLOR = '#bdaa99';
+const DONUT_COLORS = ['#1e3a5f', '#2f6fb2', '#4a90d9', '#74aee0', '#9fc7ea', '#6b8ba8'];
+const DONUT_REST_COLOR = '#c4d6e7';
 
 /* ------------------------------ DOM 헬퍼 ------------------------------ */
 const $ = (sel, root = document) => root.querySelector(sel);
